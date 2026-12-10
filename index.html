@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="ro"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1c5d99">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chirii">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Evidență chirii</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: sumar cu termene depășite + o locație pe filă; fiecare locație are două panouri, Chirie (€) și Cheltuieli (lei), cu totaluri proprii. */
+:root{
+  --bg:#edf0f3;
+  --surface:#ffffff;
+  --surface-2:#f4f6f8;
+  --ink:#16212a;
+  --muted:#5a6a77;
+  --line:#d8dee4;
+  --accent:#1c5d99;
+  --accent-ink:#ffffff;
+  --accent-soft:#e3eef8;
+  --ok:#1b7a4b;
+  --ok-bg:#e1f3e9;
+  --warn:#8a5a00;
+  --warn-bg:#fbefd0;
+  --bad:#b3261e;
+  --bad-bg:#fbe5e3;
+  --font-display:'Space Grotesk','Inter',system-ui,sans-serif;
+  --font-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11171c;--surface:#1a2229;--surface-2:#222c35;--ink:#e6ecf0;--muted:#97a6b2;--line:#2f3b46;
+    --accent:#6db0e8;--accent-ink:#0c1620;--accent-soft:#1f3345;
+    --ok:#62c995;--ok-bg:#1a3326;--warn:#f0bf5a;--warn-bg:#3a2e12;--bad:#ff8a80;--bad-bg:#43211f;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11171c;--surface:#1a2229;--surface-2:#222c35;--ink:#e6ecf0;--muted:#97a6b2;--line:#2f3b46;
+  --accent:#6db0e8;--accent-ink:#0c1620;--accent-soft:#1f3345;
+  --ok:#62c995;--ok-bg:#1a3326;--warn:#f0bf5a;--warn-bg:#3a2e12;--bad:#ff8a80;--bad-bg:#43211f;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.shell{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h1{font-size:1.6rem;font-weight:700}
+h2{font-size:1.15rem;font-weight:600}
+h3{font-size:.8rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.num,.kpi-v,.row-amt{font-variant-numeric:tabular-nums}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px}
+.sub{margin:2px 0 0;color:var(--muted)}
+.top-r{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.backup{display:flex;gap:6px;flex-wrap:wrap}
+.save-note{font-size:.82rem;color:var(--muted)}
+.save-note.warn{color:var(--warn);background:var(--warn-bg);padding:6px 10px;border-radius:6px}
+
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;min-width:0}
+.tab{flex:0 0 auto;display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid var(--line);background:var(--surface);
+  color:var(--ink);border-radius:8px;text-decoration:none;font-weight:500;white-space:nowrap}
+.tab:hover{border-color:var(--accent)}
+.tab[aria-current="page"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.tab .dot{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--bad);color:#fff;font-size:.74rem;display:inline-grid;place-items:center;font-weight:600}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.panel-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.unit{color:var(--muted);font-size:.85rem}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.kpi{background:var(--surface-2);padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.kpi-l{font-size:.74rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.kpi-v{font-family:var(--font-display);font-weight:600;font-size:1.2rem;overflow-wrap:anywhere}
+.kpi.bad .kpi-v{color:var(--bad)}
+.kpi.bad{background:var(--bad-bg)}
+.kpi.ok .kpi-v{color:var(--ok)}
+.kpi-s{font-size:.78rem;color:var(--muted)}
+
+.cols{display:grid;grid-template-columns:1fr;gap:16px}
+@media (min-width:1020px){.cols{grid-template-columns:1fr 1fr;align-items:start}}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.stat .kpi-v{font-size:1.7rem}
+.stat.bad{background:var(--bad-bg);border-color:var(--bad)}
+.stat.bad .kpi-v{color:var(--bad)}
+.stat.ok .kpi-v{color:var(--ok)}
+
+.list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:10px 12px;border-top:1px solid var(--line);background:var(--surface)}
+.row:first-child{border-top:0}
+.row.is-overdue{background:var(--bad-bg)}
+.row-main{flex:1 1 190px;min-width:0}
+.row-title{font-weight:500;overflow-wrap:anywhere}
+.row-sub{font-size:.82rem;color:var(--muted)}
+.row-amt{font-weight:600;white-space:nowrap}
+.row-act{display:flex;gap:6px;flex-wrap:wrap}
+.row-link{text-decoration:none;color:inherit}
+.row-link:hover .row-title{text-decoration:underline}
+.empty{padding:14px 12px;color:var(--muted);background:var(--surface-2);border-radius:8px}
+.empty.ok{color:var(--ok);background:var(--ok-bg)}
+
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.78rem;font-weight:600;white-space:nowrap}
+.pill.paid{background:var(--ok-bg);color:var(--ok)}
+.pill.overdue{background:var(--bad);color:#fff}
+.pill.soon{background:var(--warn-bg);color:var(--warn)}
+.pill.upcoming{background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+.pill.none{background:var(--surface-2);color:var(--muted)}
+.chip{display:inline-block;padding:1px 8px;border-radius:5px;background:var(--accent-soft);color:var(--accent);font-size:.78rem;font-weight:600}
+
+.btn{font:inherit;font-weight:500;padding:7px 13px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.sm{padding:4px 10px;font-size:.85rem}
+.btn.link{border:0;background:none;color:var(--accent);padding:4px 2px}
+
+form.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end;padding:14px;background:var(--surface-2);border-radius:8px}
+form.grid .wide{grid-column:1/-1}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--muted);font-weight:500;min-width:0}
+label.f.chk{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:.9rem}
+input,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:8px 10px;min-width:0;width:100%}
+input[type=checkbox]{width:auto}
+input:focus,select:focus{border-color:var(--accent)}
+.hint{font-size:.82rem;color:var(--muted)}
+.err{color:var(--bad);font-size:.85rem}
+.form-actions{display:flex;gap:8px;flex-wrap:wrap}
+.summary-dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 16px;margin:0}
+.summary-dl dt{font-size:.74rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.summary-dl dd{margin:0;font-weight:500}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.fbtn{font:inherit;font-size:.84rem;padding:4px 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.fbtn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.typegrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.typecell{border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:1px;background:var(--surface)}
+.typecell b{font-family:var(--font-display);font-variant-numeric:tabular-nums}
+
+.locs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.loc{display:flex;flex-direction:column;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;text-decoration:none;color:inherit;min-width:0}
+.loc:hover{border-color:var(--accent)}
+.loc-h{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.loc-h strong{font-family:var(--font-display);font-size:1.05rem;overflow-wrap:anywhere}
+.loc-line{display:flex;justify-content:space-between;gap:10px;font-size:.88rem;flex-wrap:wrap}
+.loc-line span:first-child{color:var(--muted)}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:.9rem;z-index:20;max-width:calc(100vw - 32px)}
+.loading{padding:40px 0;text-align:center;color:var(--muted)}
+@media (prefers-reduced-motion:no-preference){.tab,.loc,.btn{transition:border-color .12s,background .12s}}
+
+/* Varianta independentă (PWA): zone sigure și reset */
+:root{color-scheme:light}
+html,body{margin:0}
+body{padding-top:calc(20px + env(safe-area-inset-top,0px));padding-bottom:calc(48px + env(safe-area-inset-bottom,0px))}
+[hidden]{display:none!important}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){color-scheme:dark}}
+</style>
+
+</head><body>
+<script>
+/* Stocare locală pentru varianta independentă: aceeași interfață ca baza de date din Claude, dar în browserul telefonului. */
+(function(){
+  var KEY='evidenta-chirii-v1',cols=['props','payments','expenses'],data={props:{},payments:{},expenses:{}},subs=[];
+  try{var raw=localStorage.getItem(KEY);if(raw){var o=JSON.parse(raw);cols.forEach(function(c){if(o&&o[c]&&typeof o[c]==='object')data[c]=o[c]})}}catch(e){}
+  function persist(){localStorage.setItem(KEY,JSON.stringify(data))}
+  if(!Object.keys(data.props).length){
+    for(var i=1;i<=5;i++)data.props['p'+i]={name:'Locația '+i,address:'',start:'',periodDay:1,rent:0,deposit:0,dueDay:5,end:''};
+    try{persist()}catch(e){}
+  }
+  function snap(col){return {docs:Object.keys(data[col]).sort().map(function(id){var v=data[col][id];return {id:id,data:function(){return v}}}),metadata:{fromCache:false,hasPendingWrites:false}}}
+  function emit(col){subs.forEach(function(s){if(s.col===col)s.n(snap(col))})}
+  function commit(col){emit(col);try{persist();return Promise.resolve()}catch(e){return Promise.reject({code:'unavailable',message:String(e)})}}
+  var db={
+    collection:function(col){return {onSnapshot:function(n){var s={col:col,n:n};subs.push(s);setTimeout(function(){n(snap(col))},0);return function(){subs=subs.filter(function(x){return x!==s})}}}},
+    doc:function(path){var p=path.split('/'),col=p[0],id=p[1];return {
+      set:function(d){data[col][id]=JSON.parse(JSON.stringify(d));return commit(col)},
+      update:function(d){var cur=data[col][id];if(!cur)return Promise.reject({code:'invalid_argument'});for(var k in d)cur[k]=d[k];return commit(col)},
+      delete:function(){delete data[col][id];return commit(col)}}}
+  };
+  var downloads={save:function(o){return new Promise(function(res,rej){
+    try{var u=URL.createObjectURL(o.data),a=document.createElement('a');a.href=u;a.download=o.filename;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000);res()}catch(e){rej({code:'unavailable'})}
+  })}};
+  window.claude={use:function(n){return Promise.resolve(n==='db'?db:n==='downloads'?downloads:null)}};
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+})();
+</script>
+<div class="shell">
+  <header class="top">
+    <div>
+      <h1>Evidență chirii</h1>
+      <p class="sub" id="subline">Chirii în euro, cheltuieli în lei, pentru fiecare locație.</p>
+    </div>
+    <div class="top-r"><div id="savenote" class="save-note"></div><div class="backup"><button class="btn sm" data-act="backup-save">Salvează backup</button><button class="btn sm" data-act="backup-pick">Restaurează backup</button><input id="restore-file" type="file" accept="application/json,.json" hidden></div></div>
+  </header>
+  <div id="restorebox"></div>
+  <nav id="tabs" class="tabs" aria-label="Locații"></nav>
+  <main id="main"><div class="loading">Se încarcă datele…</div></main>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function(){
+'use strict';
+var MONTHS=['ianuarie','februarie','martie','aprilie','mai','iunie','iulie','august','septembrie','octombrie','noiembrie','decembrie'];
+var TYPES=[['gaze','Gaze'],['electricitate','Electricitate'],['tv','TV'],['intretinere','Întreținere']];
+var TYPE_LABEL={};TYPES.forEach(function(t){TYPE_LABEL[t[0]]=t[1]});
+var IDS=['p1','p2','p3','p4','p5'];
+var KEY={props:'props',payments:'pays',expenses:'exps'};
+var SOON_DAYS=5;
+var nf=new Intl.NumberFormat('ro-RO',{minimumFractionDigits:2,maximumFractionDigits:2});
+function eur(n){return nf.format(+n||0)+' €'}
+function ron(n){return nf.format(+n||0)+' lei'}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function pad(n){return (n<10?'0':'')+n}
+function dim(y,m){return new Date(y,m,0).getDate()}
+function addM(y,m,k){var t=y*12+(m-1)+k;return [Math.floor(t/12),t%12+1]}
+function ymd(y,m,d){return y+'-'+pad(m)+'-'+pad(Math.min(d,dim(y,m)))}
+function todayStr(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function dnum(s){var p=s.split('-').map(Number);return Math.round(Date.UTC(p[0],p[1]-1,p[2])/86400000)}
+function fd(s){if(!s)return '';var p=s.split('-');return p[2]+'.'+p[1]+'.'+p[0]}
+function mlabel(k){var p=k.split('-');return MONTHS[+p[1]-1]+' '+p[0]}
+function zile(n){return n===1?'1 zi':n+' zile'}
+function num(v){var n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:0}
+function newId(){return 'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+
+/* ---------- state ---------- */
+var db=null;
+var state={mode:'wait',props:{},pays:{},exps:{},ready:{props:false,pays:false,exps:false},propsFresh:false,slow:false,err:null};
+var ui={restore:null,view:'sumar',editId:null,propDraft:null,payEdit:null,expDraft:null,expFilter:'all',confirmDel:null,showAll:false,formErr:'',toast:''};
+
+function defaultProp(i){return {name:'Locația '+i,address:'',start:'',periodDay:1,rent:0,deposit:0,dueDay:5,end:''}}
+function propOf(id){var d=defaultProp(IDS.indexOf(id)+1);var s=state.props[id]||{};for(var k in s)d[k]=s[k];return d}
+function locIds(){return IDS.filter(function(id){return state.props[id]})}
+function locName(id){return propOf(id).name||('Locația '+(IDS.indexOf(id)+1))}
+
+/* ---------- calculations ---------- */
+function rentPeriods(p){
+  if(!p.start||!(p.rent>0))return [];
+  var sp=p.start.split('-').map(Number),y0=sp[0],m0=sp[1];
+  var pd=+p.periodDay===15?15:1,dd=Math.max(1,Math.min(31,+p.dueDay||1));
+  var today=todayStr(),out=[];
+  for(var i=0;i<240;i++){
+    var ym=addM(y0,m0,i),y=ym[0],m=ym[1],start=ymd(y,m,pd);
+    if(p.end&&start>p.end)break;
+    var nx=addM(y0,m0,i+1),end=pd===1?ymd(y,m,31):ymd(nx[0],nx[1],14);
+    var due=ymd(y,m,dd);if(due<start)due=ymd(nx[0],nx[1],dd);
+    out.push({key:y+'-'+pad(m),start:start,end:end,due:due});
+    if(start>today)break;
+  }
+  return out;
+}
+function statusOf(paidOn,due,today){
+  if(paidOn)return {st:'paid',days:0};
+  if(!due)return {st:'upcoming',days:0};
+  var diff=dnum(due)-dnum(today);
+  if(diff<0)return {st:'overdue',days:-diff};
+  if(diff<=SOON_DAYS)return {st:'soon',days:diff};
+  return {st:'upcoming',days:diff};
+}
+function analyze(id){
+  var p=propOf(id),today=todayStr();
+  var complete=!!(p.start&&p.rent>0);
+  var periods=rentPeriods(p).map(function(per){
+    var pay=state.pays[id+'_'+per.key];
+    var s=statusOf(pay&&pay.paidOn,per.due,today);
+    return {key:per.key,start:per.start,end:per.end,due:per.due,pay:pay,st:s.st,days:s.days};
+  });
+  var exps=[];
+  Object.keys(state.exps).forEach(function(k){
+    var e=state.exps[k];if(e.propId!==id)return;
+    var s=statusOf(e.paidOn,e.due,today);
+    exps.push({id:k,type:e.type,month:e.month,amount:+e.amount||0,due:e.due,paidOn:e.paidOn,st:s.st,days:s.days});
+  });
+  exps.sort(function(a,b){return a.month<b.month?1:a.month>b.month?-1:(a.due<b.due?1:-1)});
+  var rentPaid=0,rentOver=0,rentOverN=0,nextDue=null;
+  periods.forEach(function(x){
+    if(x.pay)rentPaid+=+x.pay.amount||0;
+    else{
+      if(x.st==='overdue'){rentOver+=p.rent;rentOverN++}
+      if(!nextDue||x.due<nextDue.due)nextDue=x;
+    }
+  });
+  var t={all:0,paid:0,unpaid:0,over:0,overN:0,byType:{}};
+  TYPES.forEach(function(ty){t.byType[ty[0]]={all:0,unpaid:0}});
+  exps.forEach(function(e){
+    t.all+=e.amount;
+    if(e.paidOn)t.paid+=e.amount;else t.unpaid+=e.amount;
+    if(e.st==='overdue'){t.over+=e.amount;t.overN++}
+    var b=t.byType[e.type];if(b){b.all+=e.amount;if(!e.paidOn)b.unpaid+=e.amount}
+  });
+  return {p:p,complete:complete,periods:periods,exps:exps,rentPaid:rentPaid,rentOver:rentOver,rentOverN:rentOverN,nextDue:nextDue,t:t,
+    overdueN:rentOverN+t.overN};
+}
+
+/* ---------- storage ---------- */
+function fail(e){
+  var c=e&&e.code;
+  toast(c==='invalid_argument'?'Nu ai drept de scriere pe această pagină.':c==='quota_exceeded'?'Spațiul de stocare este plin.':'Nu s-a putut salva. Încearcă din nou.');
+}
+function wset(col,id,data){
+  try{
+    if(db)return db.doc(col+'/'+id).set(data).then(function(){return true},function(e){fail(e);return false});
+    state[KEY[col]][id]=data;draw();return Promise.resolve(true);
+  }catch(e){fail(e);return Promise.resolve(false)}
+}
+function wupd(col,id,patch){
+  try{
+    if(db)return db.doc(col+'/'+id).update(patch).then(function(){return true},function(e){fail(e);return false});
+    var o=state[KEY[col]][id]||{};for(var k in patch)o[k]=patch[k];state[KEY[col]][id]=o;draw();return Promise.resolve(true);
+  }catch(e){fail(e);return Promise.resolve(false)}
+}
+function wdel(col,id){
+  try{
+    if(db)return db.doc(col+'/'+id).delete().then(function(){return true},function(e){fail(e);return false});
+    delete state[KEY[col]][id];draw();return Promise.resolve(true);
+  }catch(e){fail(e);return Promise.resolve(false)}
+}
+function sub(col){
+  var k=KEY[col];
+  db.collection(col).onSnapshot(function(s){
+    var o={};s.docs.forEach(function(d){o[d.id]=d.data()});
+    state[k]=o;state.ready[k]=true;
+    if(col==='props'&&!s.metadata.fromCache)state.propsFresh=true;
+    draw();
+  },function(e){state.err=(e&&e.code)||'eroare';draw()});
+}
+
+/* ---------- small renderers ---------- */
+function pill(st,days,paidOn){
+  if(st==='paid')return '<span class="pill paid">Plătit'+(paidOn?' '+fd(paidOn):'')+'</span>';
+  if(st==='overdue')return '<span class="pill overdue">Întârziat '+zile(days)+'</span>';
+  if(st==='soon')return '<span class="pill soon">'+(days===0?'Scadent azi':'Scadent în '+zile(days))+'</span>';
+  return '<span class="pill upcoming">De plătit</span>';
+}
+function kpi(l,v,tone,s){return '<div class="kpi '+(tone||'')+'"><span class="kpi-l">'+l+'</span><span class="kpi-v">'+v+'</span>'+(s?'<span class="kpi-s">'+s+'</span>':'')+'</div>'}
+function opt(v,l,sel){return '<option value="'+esc(v)+'"'+(String(sel)===String(v)?' selected':'')+'>'+esc(l)+'</option>'}
+function monthOptions(sel){
+  var d=new Date(),o='';
+  for(var k=-18;k<=3;k++){var ym=addM(d.getFullYear(),d.getMonth()+1,k);var key=ym[0]+'-'+pad(ym[1]);o+=opt(key,MONTHS[ym[1]-1]+' '+ym[0],sel)}
+  return o;
+}
+
+/* ---------- views ---------- */
+function viewSumar(){
+  var ids=locIds(),today=todayStr();
+  var A={};ids.forEach(function(id){A[id]=analyze(id)});
+  var over=[],soon=[],monthly=0,unpaid=0;
+  ids.forEach(function(id){
+    var a=A[id];monthly+=a.complete?a.p.rent:0;unpaid+=a.t.unpaid;
+    a.periods.forEach(function(x){
+      var it={id:id,label:'Chirie '+fd(x.start)+' – '+fd(x.end),due:x.due,days:x.days,amount:eur(a.p.rent)};
+      if(x.st==='overdue')over.push(it);else if(x.st==='soon')soon.push(it);
+    });
+    a.exps.forEach(function(e){
+      var it={id:id,label:TYPE_LABEL[e.type]+', '+mlabel(e.month),due:e.due,days:e.days,amount:ron(e.amount)};
+      if(e.st==='overdue')over.push(it);else if(e.st==='soon')soon.push(it);
+    });
+  });
+  over.sort(function(a,b){return b.days-a.days});
+  soon.sort(function(a,b){return a.days-b.days});
+  function item(it,st){
+    return '<a class="row row-link'+(st==='overdue'?' is-overdue':'')+'" href="#loc-'+(IDS.indexOf(it.id)+1)+'">'
+      +'<div class="row-main"><div class="row-title">'+esc(locName(it.id))+' · '+esc(it.label)+'</div><div class="row-sub">Termen: '+fd(it.due)+'</div></div>'
+      +'<div class="row-amt">'+it.amount+'</div>'+pill(st,it.days)+'</a>';
+  }
+  var h='<div class="stats">'
+    +'<div class="stat '+(over.length?'bad':'ok')+'"><span class="kpi-l">Termene depășite</span><span class="kpi-v">'+over.length+'</span><span class="kpi-s">'+(over.length?'chirii și facturi neplătite la termen':'totul este plătit la zi')+'</span></div>'
+    +'<div class="stat"><span class="kpi-l">Chirii pe lună</span><span class="kpi-v">'+eur(monthly)+'</span><span class="kpi-s">toate locațiile</span></div>'
+    +'<div class="stat"><span class="kpi-l">Facturi de plătit</span><span class="kpi-v">'+ron(unpaid)+'</span><span class="kpi-s">gaze, electricitate, TV, întreținere</span></div>'
+    +'</div>';
+  h+='<section class="panel"><header class="panel-h"><h2>Termene depășite</h2></header>'
+    +(over.length?'<div class="list">'+over.map(function(i){return item(i,'overdue')}).join('')+'</div>':'<div class="empty ok">Niciun termen depășit.</div>')+'</section>';
+  h+='<section class="panel"><header class="panel-h"><h2>Scadente în următoarele '+SOON_DAYS+' zile</h2></header>'
+    +(soon.length?'<div class="list">'+soon.map(function(i){return item(i,'soon')}).join('')+'</div>':'<div class="empty">Nimic de plătit în următoarele zile.</div>')+'</section>';
+  h+='<div class="locs">'+ids.map(function(id,ix){
+    var a=A[id],p=a.p,n=IDS.indexOf(id)+1;
+    var status=a.overdueN?'<span class="pill overdue">'+a.overdueN+' întârzier'+(a.overdueN===1?'e':'i')+'</span>':a.complete?'<span class="pill paid">La zi</span>':'<span class="pill none">Contract necompletat</span>';
+    return '<a class="loc" href="#loc-'+n+'"><div class="loc-h"><strong>'+esc(locName(id))+'</strong>'+status+'</div>'
+      +(p.address?'<div class="hint">'+esc(p.address)+'</div>':'')
+      +'<div class="loc-line"><span>Chirie</span><span class="num">'+(a.complete?eur(p.rent)+' / lună · de pe '+p.periodDay:'—')+'</span></div>'
+      +'<div class="loc-line"><span>Următorul termen</span><span class="num">'+(a.nextDue?fd(a.nextDue.due):'—')+'</span></div>'
+      +'<div class="loc-line"><span>Chirie restantă</span><span class="num">'+eur(a.rentOver)+'</span></div>'
+      +'<div class="loc-line"><span>Facturi de plătit</span><span class="num">'+ron(a.t.unpaid)+'</span></div></a>';
+  }).join('')+'</div>';
+  return h;
+}
+
+function mkPropDraft(id){
+  var p=propOf(id),d=new Date();
+  var sp=p.start?p.start.split('-'):[d.getFullYear(),pad(d.getMonth()+1)];
+  return {id:id,name:p.name,address:p.address,startM:String(+sp[1]),startY:String(sp[0]),periodDay:String(p.periodDay||1),
+    rent:p.rent?String(p.rent):'',deposit:p.deposit?String(p.deposit):'',dueDay:String(p.dueDay||5),end:p.end||''};
+}
+function previewText(d){
+  var y=+d.startY,m=+d.startM,pd=+d.periodDay===15?15:1;
+  if(!y||!m)return '';
+  var s=ymd(y,m,pd),nx=addM(y,m,1),e=pd===1?ymd(y,m,31):ymd(nx[0],nx[1],14);
+  return 'Prima perioadă de chirie: '+fd(s)+' – '+fd(e);
+}
+function propForm(id,complete){
+  if(!ui.propDraft||ui.propDraft.id!==id)ui.propDraft=mkPropDraft(id);
+  var d=ui.propDraft;
+  var mo=MONTHS.map(function(n,i){return opt(i+1,n,d.startM)}).join('');
+  return '<form class="grid" data-form="prop" novalidate>'
+    +'<label class="f">Nume locație<input id="f-name" data-d="prop.name" type="text" value="'+esc(d.name)+'" maxlength="60"></label>'
+    +'<label class="f">Adresă (opțional)<input id="f-addr" data-d="prop.address" type="text" value="'+esc(d.address)+'" maxlength="120"></label>'
+    +'<label class="f">Contractul începe în luna<select id="f-sm" data-d="prop.startM">'+mo+'</select></label>'
+    +'<label class="f">Anul<input id="f-sy" data-d="prop.startY" type="number" inputmode="numeric" min="2000" max="2100" value="'+esc(d.startY)+'"></label>'
+    +'<label class="f">Perioada de chirie începe pe<select id="f-pd" data-d="prop.periodDay">'+opt(1,'1 a lunii',d.periodDay)+opt(15,'15 a lunii',d.periodDay)+'</select></label>'
+    +'<label class="f">Chirie lunară (€)<input id="f-rent" data-d="prop.rent" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(d.rent)+'"></label>'
+    +'<label class="f">Avans plătit la început (€)<input id="f-dep" data-d="prop.deposit" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(d.deposit)+'"></label>'
+    +'<label class="f">Termen de plată, ziua din lună<input id="f-due" data-d="prop.dueDay" type="number" inputmode="numeric" min="1" max="31" value="'+esc(d.dueDay)+'"></label>'
+    +'<label class="f">Sfârșitul contractului (opțional)<input id="f-end" data-d="prop.end" type="date" value="'+esc(d.end)+'"></label>'
+    +'<div class="wide hint" id="f-prev">'+esc(previewText(d))+'. Termenul cade în prima zi cu acel număr din perioadă.</div>'
+    +(ui.formErr?'<div class="wide err">'+esc(ui.formErr)+'</div>':'')
+    +'<div class="wide form-actions"><button class="btn primary" type="submit">Salvează contractul</button>'
+    +(complete?'<button class="btn" type="button" data-act="cancel-prop">Renunță</button>':'')+'</div></form>';
+}
+
+function rentPanel(id,a){
+  var p=a.p;
+  var h='<section class="panel" aria-labelledby="h-rent"><header class="panel-h"><h2 id="h-rent">Chirie</h2><span class="unit">sume în euro</span></header>';
+  h+='<div class="kpis">'+kpi('Chirie lunară',eur(p.rent))+kpi('Avans plătit',eur(p.deposit))+kpi('Chirii plătite',eur(a.rentPaid),a.rentPaid>0?'ok':'')
+    +kpi('Restanță',eur(a.rentOver),a.rentOver>0?'bad':'',a.rentOverN?zile(a.rentOverN).replace('zile','perioade').replace('1 zi','1 perioadă'):'')+'</div>';
+  if(ui.editId===id||!a.complete){
+    if(!a.complete)h+='<div class="hint">Completează datele contractului ca să apară perioadele de plată.</div>';
+    h+=propForm(id,a.complete);
+  }else{
+    h+='<dl class="summary-dl"><div><dt>Perioadă de chirie</dt><dd>de pe '+p.periodDay+' a lunii</dd></div>'
+      +'<div><dt>Contract început</dt><dd>'+esc(mlabel(p.start))+'</dd></div>'
+      +'<div><dt>Termen de plată</dt><dd>ziua '+p.dueDay+' a lunii</dd></div>'
+      +(p.end?'<div><dt>Sfârșit contract</dt><dd>'+fd(p.end)+'</dd></div>':'')
+      +(p.address?'<div><dt>Adresă</dt><dd>'+esc(p.address)+'</dd></div>':'')+'</dl>'
+      +'<div><button class="btn sm" data-act="edit-prop">Editează contractul</button></div>';
+  }
+  if(a.complete){
+    var list=a.periods.slice().reverse(),total=list.length,shown=ui.showAll?list:list.slice(0,12);
+    h+='<h3>Perioade de plată</h3><div class="list">';
+    shown.forEach(function(x){
+      var editing=ui.payEdit&&ui.payEdit.key===x.key;
+      h+='<div class="row'+(x.st==='overdue'?' is-overdue':'')+'"><div class="row-main"><div class="row-title">'+fd(x.start)+' – '+fd(x.end)+'</div>'
+        +'<div class="row-sub">'+(x.pay?'Plătit la '+fd(x.pay.paidOn)+' · '+eur(x.pay.amount):'Termen de plată: '+fd(x.due))+'</div></div>'
+        +(x.pay?'':'<div class="row-amt">'+eur(p.rent)+'</div>')+pill(x.st,x.days,x.pay&&x.pay.paidOn)
+        +'<div class="row-act">'+(x.pay?'<button class="btn sm" data-act="pay-undo" data-key="'+x.key+'">Anulează</button>'
+          :editing?'':'<button class="btn sm primary" data-act="pay-open" data-key="'+x.key+'">Marchează plătit</button>')+'</div>';
+      if(editing){
+        h+='<form class="grid wide" data-form="pay" style="flex:1 1 100%;margin-top:6px"><label class="f">Data plății<input id="pe-date" data-d="pay.date" type="date" value="'+esc(ui.payEdit.date)+'"></label>'
+          +'<label class="f">Suma plătită (€)<input id="pe-amt" data-d="pay.amount" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(ui.payEdit.amount)+'"></label>'
+          +'<div class="form-actions"><button class="btn primary" type="submit">Salvează plata</button><button class="btn" type="button" data-act="pay-cancel">Renunță</button></div></form>';
+      }
+      h+='</div>';
+    });
+    h+='</div>';
+    if(total>12)h+='<div><button class="btn link" data-act="toggle-all">'+(ui.showAll?'Arată doar ultimele 12':'Arată toate ('+total+')')+'</button></div>';
+  }
+  return h+'</section>';
+}
+
+function expPanel(id,a){
+  var t=a.t;
+  if(!ui.expDraft){var d=new Date();ui.expDraft={type:'gaze',month:d.getFullYear()+'-'+pad(d.getMonth()+1),amount:'',due:'',paid:false}}
+  var d=ui.expDraft;
+  var h='<section class="panel" aria-labelledby="h-exp"><header class="panel-h"><h2 id="h-exp">Cheltuieli</h2><span class="unit">sume în lei</span></header>';
+  h+='<div class="kpis">'+kpi('Total facturi',ron(t.all))+kpi('Plătit',ron(t.paid),t.paid>0?'ok':'')+kpi('De plătit',ron(t.unpaid))
+    +kpi('Întârziat',ron(t.over),t.over>0?'bad':'',t.overN?t.overN+(t.overN===1?' factură':' facturi'):'')+'</div>';
+  h+='<div class="typegrid">'+TYPES.map(function(ty){var b=t.byType[ty[0]];
+    return '<div class="typecell"><span class="kpi-l">'+ty[1]+'</span><b>'+ron(b.all)+'</b>'+(b.unpaid>0?'<span class="kpi-s">de plătit '+ron(b.unpaid)+'</span>':'')+'</div>'}).join('')+'</div>';
+  h+='<form class="grid" data-form="exp" novalidate>'
+    +'<label class="f">Tip<select id="x-type" data-d="exp.type">'+TYPES.map(function(ty){return opt(ty[0],ty[1],d.type)}).join('')+'</select></label>'
+    +'<label class="f">Luna facturii<select id="x-month" data-d="exp.month">'+monthOptions(d.month)+'</select></label>'
+    +'<label class="f">Suma (lei)<input id="x-amt" data-d="exp.amount" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(d.amount)+'"></label>'
+    +'<label class="f">Scadență<input id="x-due" data-d="exp.due" type="date" value="'+esc(d.due)+'"></label>'
+    +'<label class="f chk"><input id="x-paid" data-d="exp.paid" type="checkbox"'+(d.paid?' checked':'')+'> Deja plătită</label>'
+    +(ui.formErr&&ui.formErr.indexOf('Factura')===0?'<div class="wide err">'+esc(ui.formErr)+'</div>':'')
+    +'<div class="wide form-actions"><button class="btn primary" type="submit">Adaugă factura</button></div></form>';
+  h+='<div class="filters" role="group" aria-label="Filtrează după tip">'
+    +[['all','Toate']].concat(TYPES).map(function(f){return '<button class="fbtn" data-act="filter" data-f="'+f[0]+'" aria-pressed="'+(ui.expFilter===f[0])+'">'+f[1]+'</button>'}).join('')+'</div>';
+  var list=a.exps.filter(function(e){return ui.expFilter==='all'||e.type===ui.expFilter});
+  if(!list.length)h+='<div class="empty">Nicio factură înregistrată'+(ui.expFilter==='all'?'.':' pentru acest tip.')+'</div>';
+  else{
+    h+='<div class="list">'+list.map(function(e){
+      var del=ui.confirmDel===e.id;
+      return '<div class="row'+(e.st==='overdue'?' is-overdue':'')+'"><div class="row-main"><div class="row-title"><span class="chip">'+esc(TYPE_LABEL[e.type]||e.type)+'</span> '+esc(mlabel(e.month))+'</div>'
+        +'<div class="row-sub">'+(e.paidOn?'Plătită la '+fd(e.paidOn):'Scadență: '+fd(e.due))+'</div></div>'
+        +'<div class="row-amt">'+ron(e.amount)+'</div>'+pill(e.st,e.days,e.paidOn)
+        +'<div class="row-act">'+(e.paidOn?'<button class="btn sm" data-act="exp-unpay" data-id="'+e.id+'">Anulează</button>':'<button class="btn sm primary" data-act="exp-pay" data-id="'+e.id+'">Plătită</button>')
+        +(del?'<button class="btn sm danger" data-act="exp-del-yes" data-id="'+e.id+'">Șterge definitiv</button><button class="btn sm" data-act="exp-del-no">Renunță</button>'
+             :'<button class="btn sm" data-act="exp-del" data-id="'+e.id+'" aria-label="Șterge factura">Șterge</button>')+'</div></div>';
+    }).join('')+'</div>';
+  }
+  return h+'</section>';
+}
+
+function viewLoc(id){
+  var a=analyze(id);
+  var h='<div class="top"><div><h2 style="font-size:1.4rem">'+esc(locName(id))+'</h2>'+(a.p.address?'<p class="sub">'+esc(a.p.address)+'</p>':'')+'</div><div>'
+    +(a.overdueN?'<span class="pill overdue">'+a.overdueN+' termen'+(a.overdueN===1?'':'e')+' depășit'+(a.overdueN===1?'':'e')+'</span>':a.complete?'<span class="pill paid">La zi cu plățile</span>':'')+'</div></div>';
+  h+='<div class="cols">'+rentPanel(id,a)+expPanel(id,a)+'</div>';
+  return h;
+}
+
+function viewSeed(){
+  return '<section class="panel"><h2>Cele 5 locații</h2><p class="hint" style="margin:0">Nu există încă nicio locație în evidență. Creează cele cinci locații, apoi completează contractul fiecăreia.</p>'
+    +'<div><button class="btn primary" data-act="seed">Creează cele 5 locații</button></div></section>';
+}
+
+/* ---------- draw ---------- */
+var pending=false;
+function draw(){if(pending)return;pending=true;requestAnimationFrame(function(){pending=false;render()})}
+function render(){
+  var ae=document.activeElement,fid=ae&&ae.id&&document.getElementById('main').contains(ae)?ae.id:null,ss=null,se=null;
+  try{if(fid){ss=ae.selectionStart;se=ae.selectionEnd}}catch(e){}
+  document.getElementById('restorebox').innerHTML=ui.restore?restoreBox():'';
+  var tabs=document.getElementById('tabs'),main=document.getElementById('main'),note=document.getElementById('savenote');
+  note.className='save-note';
+  if(state.mode==='local'){note.className='save-note warn';note.textContent='Datele nu se salvează în această vizualizare.'}
+  else if(state.err){note.className='save-note warn';note.textContent='Nu pot citi datele salvate ('+state.err+').'}
+  else if(state.mode==='db')note.textContent='Salvat pe acest telefon';
+  else note.textContent='';
+  var ready=state.ready.props&&state.ready.pays&&state.ready.exps;
+  if(state.mode==='wait'||(state.mode==='db'&&!ready)){
+    tabs.innerHTML='';
+    main.innerHTML='<div class="loading">'+(state.slow?'Datele nu pot fi încărcate încă. Pagina se completează când răspunde stocarea.':'Se încarcă datele…')+'</div>';
+    return;
+  }
+  var ids=locIds();
+  if(!ids.length&&state.mode==='db'){tabs.innerHTML='';main.innerHTML=state.propsFresh?viewSeed():'<div class="loading">Se încarcă datele…</div>';return}
+  var t='<a class="tab" href="#sumar"'+(ui.view==='sumar'?' aria-current="page"':'')+'>Sumar</a>';
+  ids.forEach(function(id){
+    var n=IDS.indexOf(id)+1,a=analyze(id),cur=ui.view==='loc-'+n;
+    t+='<a class="tab" href="#loc-'+n+'"'+(cur?' aria-current="page"':'')+'>'+esc(locName(id))+(a.overdueN?'<span class="dot" title="Termene depășite">'+a.overdueN+'</span>':'')+'</a>';
+  });
+  tabs.innerHTML=t;
+  var m=/^loc-([1-5])$/.exec(ui.view),lid=m&&IDS[+m[1]-1];
+  main.innerHTML=(lid&&state.props[lid])?viewLoc(lid):viewSumar();
+  if(fid){var el=document.getElementById(fid);if(el){el.focus();try{if(ss!=null)el.setSelectionRange(ss,se)}catch(e){}}}
+}
+
+/* ---------- backup ---------- */
+function restoreBox(){
+  var c=ui.restore.counts;
+  return '<section class="panel"><h2>Restaurează din backup</h2><p class="hint" style="margin:0">Fișierul conține '+c.props+' locații, '+c.payments+' plăți de chirie și '+c.expenses+' facturi. Datele cu același cod se înlocuiesc; ce nu e în fișier rămâne neschimbat.</p>'
+    +'<div class="form-actions"><button class="btn primary" data-act="restore-yes">Restaurează datele</button><button class="btn" data-act="restore-no">Renunță</button></div></section>';
+}
+function cleanBackup(o){
+  if(!o||o.app!=='evidenta-chirii'||typeof o.props!=='object')return null;
+  var out={props:{},payments:{},expenses:{}};
+  IDS.forEach(function(id){var v=o.props[id];if(v&&typeof v==='object')out.props[id]={name:String(v.name||'').slice(0,60),address:String(v.address||'').slice(0,120),start:/^\d{4}-\d{2}$/.test(v.start||'')?v.start:'',periodDay:+v.periodDay===15?15:1,rent:Math.max(0,+v.rent||0),deposit:Math.max(0,+v.deposit||0),dueDay:Math.min(31,Math.max(1,parseInt(v.dueDay,10)||5)),end:/^\d{4}-\d{2}-\d{2}$/.test(v.end||'')?v.end:''}});
+  var okId=/^[A-Za-z0-9_-]{1,60}$/,okD=/^\d{4}-\d{2}-\d{2}$/;
+  Object.keys(o.payments||{}).forEach(function(k){var v=o.payments[k];if(okId.test(k)&&v&&IDS.indexOf(v.propId)>=0&&okD.test(v.paidOn||'')&&/^\d{4}-\d{2}$/.test(v.key||''))out.payments[k]={propId:v.propId,key:v.key,paidOn:v.paidOn,amount:+v.amount||0}});
+  Object.keys(o.expenses||{}).forEach(function(k){var v=o.expenses[k];if(okId.test(k)&&v&&IDS.indexOf(v.propId)>=0&&TYPE_LABEL[v.type]&&okD.test(v.due||'')&&/^\d{4}-\d{2}$/.test(v.month||''))out.expenses[k]={propId:v.propId,type:v.type,month:v.month,amount:+v.amount||0,due:v.due,paidOn:okD.test(v.paidOn||'')?v.paidOn:null}});
+  return out;
+}
+document.addEventListener('change',function(ev){
+  var el=ev.target;if(!el||el.id!=='restore-file')return;
+  var f=el.files&&el.files[0];el.value='';if(!f)return;
+  var r=new FileReader();
+  r.onload=function(){
+    var c=null;try{c=cleanBackup(JSON.parse(String(r.result)))}catch(e){}
+    if(!c){toast('Fișierul nu este un backup valid.');return}
+    ui.restore={data:c,counts:{props:Object.keys(c.props).length,payments:Object.keys(c.payments).length,expenses:Object.keys(c.expenses).length}};draw();
+  };
+  r.onerror=function(){toast('Fișierul nu a putut fi citit.')};
+  r.readAsText(f);
+});
+function doBackup(){
+  if(!state.dl){toast('Salvarea fișierelor nu este disponibilă în această vizualizare.');return}
+  var data={app:'evidenta-chirii',version:1,exportedAt:new Date().toISOString(),props:state.props,payments:state.pays,expenses:state.exps};
+  var prom;try{prom=state.dl.save({filename:'backup-chirii-'+todayStr()+'.json',data:new Blob([JSON.stringify(data,null,2)],{type:'application/json'})})}catch(e){prom=Promise.reject(e)}
+  prom.then(function(){toast('Backup salvat.')},function(e){if(!e||e.code!=='declined')toast('Backup-ul nu s-a putut salva.')});
+}
+function doRestore(){
+  var d=ui.restore.data,jobs=[];ui.restore=null;draw();
+  Object.keys(d.props).forEach(function(k){jobs.push(['props',k,d.props[k]])});
+  Object.keys(d.payments).forEach(function(k){jobs.push(['payments',k,d.payments[k]])});
+  Object.keys(d.expenses).forEach(function(k){jobs.push(['expenses',k,d.expenses[k]])});
+  jobs.reduce(function(pr,j){return pr.then(function(ok){return wset(j[0],j[1],j[2]).then(function(r){return ok&&r})})},Promise.resolve(true))
+    .then(function(ok){toast(ok?'Datele au fost restaurate.':'Restaurarea s-a oprit din cauza unei erori.')});
+}
+
+/* ---------- toast ---------- */
+var tt=null;
+function toast(msg){var el=document.getElementById('toast');el.textContent=msg;el.hidden=false;clearTimeout(tt);tt=setTimeout(function(){el.hidden=true},3500)}
+
+/* ---------- events ---------- */
+function route(){
+  var h=(location.hash||'').replace('#','');
+  ui.view=/^loc-[1-5]$/.test(h)?h:'sumar';
+  ui.editId=null;ui.propDraft=null;ui.payEdit=null;ui.confirmDel=null;ui.formErr='';ui.showAll=false;
+  draw();
+}
+window.addEventListener('hashchange',route);
+
+document.addEventListener('input',onField);
+document.addEventListener('change',onField);
+function onField(ev){
+  var el=ev.target,k=el.getAttribute&&el.getAttribute('data-d');if(!k)return;
+  var parts=k.split('.'),sc=parts[0],f=parts[1],v=el.type==='checkbox'?el.checked:el.value;
+  if(sc==='prop'&&ui.propDraft){ui.propDraft[f]=v;var pv=document.getElementById('f-prev');if(pv)pv.textContent=previewText(ui.propDraft)+'. Termenul cade în prima zi cu acel număr din perioadă.'}
+  else if(sc==='exp'&&ui.expDraft)ui.expDraft[f]=v;
+  else if(sc==='pay'&&ui.payEdit)ui.payEdit[f]=v;
+}
+function curLoc(){var m=/^loc-([1-5])$/.exec(ui.view);return m?IDS[+m[1]-1]:null}
+
+document.addEventListener('submit',function(ev){
+  var f=ev.target.getAttribute&&ev.target.getAttribute('data-form');if(!f)return;
+  ev.preventDefault();
+  var id=curLoc();if(!id)return;
+  if(f==='prop'){
+    var d=ui.propDraft,rent=num(d.rent),y=parseInt(d.startY,10),dd=parseInt(d.dueDay,10);
+    if(!(rent>0)){ui.formErr='Introdu chiria lunară în euro.';return draw()}
+    if(!(y>=2000&&y<=2100)){ui.formErr='Anul de început nu este valid.';return draw()}
+    if(!(dd>=1&&dd<=31)){ui.formErr='Termenul de plată trebuie să fie o zi între 1 și 31.';return draw()}
+    ui.formErr='';
+    wset('props',id,{name:(d.name||'').trim()||('Locația '+(IDS.indexOf(id)+1)),address:(d.address||'').trim(),start:y+'-'+pad(+d.startM),
+      periodDay:+d.periodDay===15?15:1,rent:rent,deposit:num(d.deposit),dueDay:dd,end:d.end||''}).then(function(ok){
+        if(ok){ui.editId=null;ui.propDraft=null;toast('Contract salvat.');draw()}
+      });
+  }else if(f==='pay'){
+    var pe=ui.payEdit;if(!pe)return;
+    if(!pe.date){toast('Alege data plății.');return}
+    wset('payments',id+'_'+pe.key,{propId:id,key:pe.key,paidOn:pe.date,amount:num(pe.amount)}).then(function(ok){if(ok){ui.payEdit=null;toast('Plată înregistrată.');draw()}});
+  }else if(f==='exp'){
+    var x=ui.expDraft;
+    if(!(num(x.amount)>0)){ui.formErr='Factura are nevoie de o sumă în lei.';return draw()}
+    if(!x.due){ui.formErr='Factura are nevoie de o scadență, altfel nu poate fi urmărită.';return draw()}
+    ui.formErr='';
+    var rec={propId:id,type:x.type,month:x.month,amount:num(x.amount),due:x.due,paidOn:x.paid?todayStr():null};
+    wset('expenses',newId(),rec).then(function(ok){if(ok){ui.expDraft={type:x.type,month:x.month,amount:'',due:'',paid:false};toast('Factură adăugată.');draw()}});
+  }
+});
+
+document.addEventListener('click',function(ev){
+  var b=ev.target.closest&&ev.target.closest('[data-act]');if(!b)return;
+  var act=b.getAttribute('data-act'),id=curLoc(),key=b.getAttribute('data-key'),eid=b.getAttribute('data-id');
+  if(act==='edit-prop'){ui.editId=id;ui.propDraft=mkPropDraft(id);ui.formErr='';draw()}
+  else if(act==='cancel-prop'){ui.editId=null;ui.propDraft=null;ui.formErr='';draw()}
+  else if(act==='pay-open'){var p=propOf(id);ui.payEdit={key:key,date:todayStr(),amount:String(p.rent)};draw()}
+  else if(act==='pay-cancel'){ui.payEdit=null;draw()}
+  else if(act==='pay-undo'){wdel('payments',id+'_'+key).then(function(ok){if(ok)toast('Plata a fost anulată.')})}
+  else if(act==='toggle-all'){ui.showAll=!ui.showAll;draw()}
+  else if(act==='filter'){ui.expFilter=b.getAttribute('data-f');draw()}
+  else if(act==='exp-pay'){wupd('expenses',eid,{paidOn:todayStr()}).then(function(ok){if(ok)toast('Factură marcată ca plătită.')})}
+  else if(act==='exp-unpay'){wupd('expenses',eid,{paidOn:null})}
+  else if(act==='exp-del'){ui.confirmDel=eid;draw()}
+  else if(act==='exp-del-no'){ui.confirmDel=null;draw()}
+  else if(act==='exp-del-yes'){ui.confirmDel=null;wdel('expenses',eid).then(function(ok){if(ok)toast('Factură ștearsă.')})}
+  else if(act==='backup-save')doBackup();
+  else if(act==='backup-pick')document.getElementById('restore-file').click();
+  else if(act==='restore-no'){ui.restore=null;draw()}
+  else if(act==='restore-yes')doRestore();
+  else if(act==='seed'){
+    b.disabled=true;
+    IDS.reduce(function(pr,pid,i){return pr.then(function(){return wset('props',pid,defaultProp(i+1))})},Promise.resolve());
+  }
+});
+
+/* ---------- boot ---------- */
+(async function(){
+  route();
+  var d=null;
+  try{d=window.claude&&window.claude.use?await window.claude.use('db'):null}catch(e){d=null}
+  if(!d){
+    state.mode='local';
+    IDS.forEach(function(id,i){state.props[id]=defaultProp(i+1)});
+    state.ready={props:true,pays:true,exps:true};draw();return;
+  }
+  db=d;state.mode='db';
+  try{state.dl=await window.claude.use('downloads')}catch(e){state.dl=null}
+  var timer=setTimeout(function(){state.slow=true;draw()},10000);
+  ['props','payments','expenses'].forEach(sub);
+  var chk=setInterval(function(){if(state.ready.props&&state.ready.pays&&state.ready.exps){clearTimeout(timer);clearInterval(chk);state.slow=false}},500);
+})();
+})();
+</script>
+<script>
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){})})}
+</script>
+</body></html>
